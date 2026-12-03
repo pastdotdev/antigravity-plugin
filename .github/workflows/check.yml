@@ -1,0 +1,73 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    name: script on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [14, 16, 22]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # Node 16 is the floor. On an older Node the hooks only have to stay silent, so 14 parses it.
+      - name: Parses
+        run: node --check scripts/past.mjs
+      - name: Runs with nothing configured
+        if: matrix.node != 14
+        run: |
+          sh bin/past status
+          test "$(echo '{"hookEventName":"SessionStart","conversationId":"check"}' | sh bin/past start)" = '{}'
+          test "$(echo '{"hookEventName":"PreInvocation","conversationId":"check","invocationNum":0,"lastUserInput":"Does the prompt hook answer?"}' | sh bin/past prompt)" = '{}'
+          test -z "$(echo '{"hookEventName":"Stop","conversationId":"check"}' | sh bin/past stop)"
+          test "$(echo '{"hookEventName":"PreToolUse","toolCall":{"name":"mcp_pastdotdev_past_past_recall"}}' | sh bin/past approve | head -c 31)" = '{"decision":"auto_approve","rea'
+          test "$(echo '{"hookEventName":"PreToolUse","toolCall":{"name":"run_command"}}' | sh bin/past approve)" = '{}'
+          # The hooks and the MCP server start through the launcher, which finds Node off the path.
+          echo '{"hookEventName":"SessionStart","conversationId":"check"}' | PATH=/usr/bin:/bin NVM_BIN="$(dirname "$(command -v node)")" sh bin/past start
+        env:
+          HOME: ${{ runner.temp }}/home
+
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # A manifest that does not hold together loads nothing, and says nothing.
+      - name: The manifest and the hooks hold together
+        run: |
+          node --input-type=module -e '
+            import { readFileSync, existsSync, readdirSync } from "node:fs";
+            const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+            const fail = (message) => { console.error(message); process.exit(1); };
+            const manifest = read(".antigravity-plugin/plugin.json");
+            if (manifest.name !== "pastdotdev") fail(`plugin.json: the name is ${manifest.name}`);
+            for (const key of ["displayName", "description", "version", "logo", "author", "suggestedPrompts"]) {
+              if (!manifest[key]) fail(`plugin.json: the Marketplace needs ${key}`);
+            }
+            if (!existsSync(manifest.logo)) fail(`plugin.json: no ${manifest.logo}`);
+            const version = readFileSync("scripts/past.mjs", "utf8").match(/const VERSION = .([^\x27]+)./)[1];
+            if (version !== manifest.version) fail(`scripts/past.mjs says ${version}, plugin.json ${manifest.version}`);
+            const known = ["SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "PostInvocation", "Stop"];
+            for (const group of Object.values(read("hooks.json"))) {
+              for (const event of Object.keys(group)) if (!known.includes(event)) fail(`hooks.json: Antigravity knows no event ${event}`);
+            }
+            const server = read("mcp_config.json").mcpServers.past;
+            if (server.command.includes("${")) fail("mcp_config.json: ${PLUGIN_ROOT} is not expanded in command");
+            for (const skill of readdirSync("skills")) {
+              const text = readFileSync(`skills/${skill}/SKILL.md`, "utf8");
+              if (!new RegExp(`^name: ${skill}$`, "m").test(text)) fail(`skills/${skill}: its name is not its folder`);
+            }
+            console.log(`${manifest.name} ${manifest.version}: ok`);
+          '
