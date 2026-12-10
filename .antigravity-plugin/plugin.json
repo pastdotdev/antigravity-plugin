@@ -1,0 +1,17 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "pastdotdev",
+  "displayName": "past.dev",
+  "version": "0.1.0",
+  "description": "One memory for every teammate and every agent on the project, with dated sources: each conversation starts with the project's brief, every prompt reaches the model with what past.dev recalls for it, and every conversation becomes memory once it goes quiet.",
+  "author": {
+    "name": "past.dev",
+    "url": "https://past.dev"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/past-connect",
+    "/past-status",
+    "What did we decide about this before?"
+  ]
+}

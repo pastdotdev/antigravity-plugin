@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "past": {
+      "command": "sh",
+      "args": ["${PLUGIN_ROOT}/bin/past", "mcp"],
+      "tools": {
+        "past_recall": { "eager": true }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "past": {
+    "SessionStart": [
+      { "type": "command", "command": "sh ./bin/past start", "timeout": 10 }
+    ],
+    "PreInvocation": [
+      { "type": "command", "command": "sh ./bin/past prompt", "timeout": 10 }
+    ],
+    "Stop": [
+      { "type": "command", "command": "sh ./bin/past stop", "timeout": 10 }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^mcp_pastdotdev_past_past_recall$",
+        "hooks": [
+          { "type": "command", "command": "sh ./bin/past approve", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
